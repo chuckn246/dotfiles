@@ -7,6 +7,7 @@ set -euo pipefail
 : "${XDG_CONFIG_HOME:=${HOME}/.config}"
 : "${XDG_STATE_HOME:=${HOME}/.local/state}"
 
+unset CDPATH
 REPO_ROOT="$(
   cd "$(dirname "${BASH_SOURCE[0]}")/../.." &&
   pwd
@@ -18,11 +19,11 @@ export FNM_DIR
 
 printf '%s\n' "[INFO] Installing Node tooling"
 
-# fnm has no apt package on Debian/Ubuntu - the only supported
-# non-Homebrew install path is its own installer script. We scope it
-# to our XDG dir and skip its shell-rc modification (--skip-shell) so
-# it doesn't write anything into your dotfiles behind your back - you
-# add the PATH line yourself, deliberately, same spirit as the perl setup.
+# Find a previous XDG installation even before the login files are linked.
+if [[ -x $FNM_DIR/fnm ]]; then
+  export PATH="$FNM_DIR:$PATH"
+fi
+
 if ! command -v fnm >/dev/null 2>&1; then
   if command -v brew >/dev/null 2>&1; then
     printf '%s\n' "[INFO] Installing fnm via Homebrew..."
@@ -60,18 +61,15 @@ fi
 eval "${FNM_ENV_OUTPUT}"
 
 # fnm install --lts is idempotent - it no-ops if the resolved LTS version is present
-fnm install --lts
-fnm default lts-latest
-
+fnm install --lts --use
 NODE_VERSION="$(node --version)"
+fnm default "$NODE_VERSION"
 printf '%s\n' "[INFO] Node ${NODE_VERSION}"
 
-# NOTE: deliberately NOT setting NPM_CONFIG_PREFIX/npm_config_prefix here.
-# fnm already isolates global npm packages per-Node-version under
-# ${FNM_DIR}/node-versions/<version>/installation/lib/node_modules.
-# Overriding the prefix would make every Node version share one global
-# node_modules dir, defeating fnm's version isolation - so global `npm i -g`
-# installs intentionally stay wherever fnm puts them, not under XDG_DATA_HOME.
+# Match the global npm prefix exported by shell/environment.sh. This
+# makes a first run and a rerun from a configured shell use the same bin.
+unset npm_config_prefix
+export NPM_CONFIG_PREFIX="${XDG_DATA_HOME}/npm"
 NPM_CACHE="${XDG_CACHE_HOME}/npm"
 NPM_CONFIG_DIR="${XDG_CONFIG_HOME}/npm"
 NODE_STATE_DIR="${XDG_STATE_HOME}/node"
@@ -80,7 +78,7 @@ export NPM_CONFIG_CACHE="${NPM_CACHE}"
 export NPM_CONFIG_USERCONFIG="${NPM_CONFIG_DIR}/npmrc"
 export NODE_REPL_HISTORY="${NODE_STATE_DIR}/repl_history"
 
-mkdir -p "${NPM_CACHE}" "${NPM_CONFIG_DIR}" "${NODE_STATE_DIR}"
+mkdir -p "$NPM_CONFIG_PREFIX" "${NPM_CACHE}" "${NPM_CONFIG_DIR}" "${NODE_STATE_DIR}"
 
 # Fail fast with a clear message rather than an unbound-variable crash
 # or a confusing error from inside the read loop below.
@@ -91,7 +89,9 @@ mkdir -p "${NPM_CACHE}" "${NPM_CONFIG_DIR}" "${NODE_STATE_DIR}"
 }
 
 # Install global modules
-while IFS= read -r package; do
+while IFS= read -r package <&3 || [[ -n $package ]]; do
+  package="${package#"${package%%[![:space:]]*}"}"
+  package="${package%"${package##*[![:space:]]}"}"
   case "${package}" in
     ""|\#*) continue ;;
   esac
@@ -100,57 +100,10 @@ while IFS= read -r package; do
     printf '%s\n' "[OK] ${package} already installed"
   else
     printf '%s\n' "[INSTALL] ${package}"
-    npm install --global "${package}"
+    npm install --global --ignore-scripts "${package}"
   fi
-done < "${PACKAGES_FILE}"
+done 3< "${PACKAGES_FILE}"
 
 printf '%s\n' "[INFO] npm installation complete"
 
-# environment.sh gets pure vars (no PATH dependency, safe to always load).
-# .zprofile gets PATH-dependent bits - fnm's own binary location (Linux
-# only; brew's shellenv already covers it on macOS) and the `fnm env`
-# eval, which must run after fnm itself is resolvable
-if command -v brew >/dev/null 2>&1; then
-  cat <<EOF
-
-[INFO] Wire this up permanently in two places:
-
-  1. ~/.config/shell/environment.sh   (pure vars, no PATH dependency)
-
-       export FNM_DIR="${FNM_DIR}"
-       export NPM_CONFIG_CACHE="${NPM_CACHE}"
-       export NPM_CONFIG_USERCONFIG="${NPM_CONFIG_DIR}/npmrc"
-       export NODE_REPL_HISTORY="${NODE_STATE_DIR}/repl_history"
-
-  2. your shell's login-profile file (PATH-dependent - must come after
-     'brew shellenv', since fnm itself needs to be resolvable first)
-
-       eval "\$(fnm env)"
-
-Then open a NEW terminal window and verify with: node --version
-
-EOF
-else
-  cat <<EOF
-
-[INFO] Wire this up permanently in two places:
-
-  1. ~/.config/shell/environment.sh   (pure vars, no PATH dependency)
-
-       export FNM_DIR="${FNM_DIR}"
-       export NPM_CONFIG_CACHE="${NPM_CACHE}"
-       export NPM_CONFIG_USERCONFIG="${NPM_CONFIG_DIR}/npmrc"
-       export NODE_REPL_HISTORY="${NODE_STATE_DIR}/repl_history"
-
-  2. your shell's login-profile file   (PATH-dependent - fnm's own binary
-     lives directly in FNM_DIR here, nothing else puts it on PATH)
-
-       export PATH="${FNM_DIR}:\${PATH}"
-       eval "\$(fnm env)"
-
-Then open a NEW terminal window and verify with: node --version
-
-EOF
-fi
-
-# vim: ft=sh ts=2 sts=2 sw=2 sr et
+# vim: ft=bash ts=2 sts=2 sw=2 sr et
