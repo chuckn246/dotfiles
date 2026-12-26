@@ -29,43 +29,35 @@ fi
 # ------------------------------------------------------------
 
 # Load interactive aliases, functions, and integrations
-shell_files=(
-  "${XDG_CONFIG_HOME}/shell/aliases.sh"
-  "${XDG_CONFIG_HOME}/shell/functions.sh"
-)
-
-for file in "${shell_files[@]}"; do
-  if [[ -r "${file}" ]]; then
+for file in "${XDG_CONFIG_HOME}"/shell/{aliases,functions}.sh; do
+  if [[ -f "${file}" && -r "${file}" ]]; then
     source "${file}"
   fi
 done
 
-unset shell_files file
+unset file
 
 
 # ------------------------------------------------------------
 # Plugins
 # ------------------------------------------------------------
 
-# Load installed Zsh plugins
-plugins=(direnv gpg-agent vi-mode)
+# Prevent duplicate function search paths
+typeset -U fpath FPATH
 
-for plugin in "${plugins[@]}"; do
+for plugin in direnv gpg-agent vi-mode; do
   plugin_dir="${ZDOTDIR}/plugins/${plugin}"
   plugin_file="${plugin_dir}/${plugin}.plugin.zsh"
 
-  if [[ -r "${plugin_file}" ]]; then
-    # Add the plugin's functions directory only once
-    (( ${fpath[(Ie)"${plugin_dir}"]} )) \
-      || fpath=("${plugin_dir}" "${fpath[@]}")
-
-    source "${plugin_file}"
+  if [[ -f "$plugin_file" && -r "$plugin_file" ]]; then
+    fpath=("$plugin_dir" "${fpath[@]}")
+    source "$plugin_file"
   else
-    printf '%s\n' "Plugin '${plugin}' not found"
+    printf 'Plugin missing or unreadable: %s\n' "$plugin_file" >&2
   fi
 done
 
-unset plugins plugin plugin_dir plugin_file
+unset plugin plugin_dir plugin_file
 
 
 # ------------------------------------------------------------
@@ -73,14 +65,16 @@ unset plugins plugin plugin_dir plugin_file
 # ------------------------------------------------------------
 
 # Load remaining modules, excluding those loaded explicitly
-for config_file in "${ZDOTDIR}"/lib/*.zsh(N); do
+for config_file in "${ZDOTDIR}"/lib/*.zsh(N-.); do
   case "${config_file:t}" in
     environment.zsh|ssh.zsh)
       continue
       ;;
   esac
 
-  source "${config_file}"
+  if [[ -r "${config_file}" ]]; then
+    source "${config_file}"
+  fi
 done
 
 unset config_file
@@ -92,12 +86,12 @@ unset config_file
 
 # Register custom functions for autoloading
 if [[ -d "${ZDOTDIR}/functions" ]]; then
-  for file in "${ZDOTDIR}"/functions/*(N.); do
-    autoload -Uz "${file:t}"
+  for file in "${ZDOTDIR}"/functions/*(N-.); do
+    autoload -Uz "${file}"
   done
-fi
 
-unset file
+  unset file
+fi
 
 
 # ------------------------------------------------------------
