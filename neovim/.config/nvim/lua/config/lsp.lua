@@ -36,17 +36,12 @@ vim.lsp.config("ansiblels", {
 -- CloudFormation Language Server
 -- ------------------------------------------------------------
 
--- CloudFormation uses AWS's standalone language server
--- Configure the executable path before enabling this server
-local cloudformation_server = vim.fn.exepath("cfn-lsp-server-standalone")
+local cloudformation_server =
+  vim.fn.exepath("cloudformation-languageserver")
 
 if cloudformation_server ~= "" then
   vim.lsp.config("cloudformation_ls", {
-    cmd = {
-      "node",
-      cloudformation_server,
-      "--stdio",
-    },
+    cmd = { cloudformation_server, "--stdio" },
 
     filetypes = {
       "yaml.cloudformation",
@@ -54,6 +49,12 @@ if cloudformation_server ~= "" then
 
     root_markers = {
       ".git",
+    },
+
+    init_options = {
+      aws = {
+        telemetryEnabled = false,
+      },
     },
   })
 end
