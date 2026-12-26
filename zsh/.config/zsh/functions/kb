@@ -1,0 +1,10 @@
+local script="${HOME}/Projects/knowledge-base/kb.sh"
+
+if [[ ! -f "${script}" || ! -x "${script}" ]]; then
+  printf 'Error: %s is missing or not executable.\n' "${script}" >&2
+  return 1
+fi
+
+"${script}" "${@}"
+
+# vim: ft=zsh ts=2 sts=2 sw=2 et
