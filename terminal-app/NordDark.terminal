@@ -224,6 +224,8 @@
 	<false/>
 	<key>ShowWindowSettingsNameInTitle</key>
 	<false/>
+	<key>StrictVTKeypad</key>
+	<false/>
 	<key>TextBoldColor</key>
 	<data>
 	YnBsaXN0MDDUAQIDBAUGBwpYJHZlcnNpb25ZJGFyY2hpdmVyVCR0b3BYJG9iamVjdHMS
@@ -249,7 +251,7 @@
 	<key>columnCount</key>
 	<integer>124</integer>
 	<key>name</key>
-	<string>Nord</string>
+	<string>NordDark</string>
 	<key>rowCount</key>
 	<integer>54</integer>
 	<key>shellExitAction</key>

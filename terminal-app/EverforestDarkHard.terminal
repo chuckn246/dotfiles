@@ -215,13 +215,11 @@
 	<false/>
 	<key>DynamicANSIForegroundColors</key>
 	<true/>
-	<key>EnableSmoothResizing</key>
-	<true/>
 	<key>Font</key>
 	<data>
 	YnBsaXN0MDDUAQIDBAUGBwpYJHZlcnNpb25ZJGFyY2hpdmVyVCR0b3BYJG9iamVjdHMS
 	AAGGoF8QD05TS2V5ZWRBcmNoaXZlctEICVRyb290gAGkCwwVFlUkbnVsbNQNDg8QERIT
-	FFZOU1NpemVYTlNmRmxhZ3NWTlNOYW1lViRjbGFzcyNAKAAAAAAAABAQgAKAA11Jb3Nl
+	FFZOU1NpemVYTlNmRmxhZ3NWTlNOYW1lViRjbGFzcyNAKgAAAAAAABAQgAKAA11Jb3Nl
 	dmthLUZpeGVk0hcYGRpaJGNsYXNzbmFtZVgkY2xhc3Nlc1ZOU0ZvbnSiGRtYTlNPYmpl
 	Y3QIERokKTI3SUxRU1heZ253foWOkJKUoqeyu8LFAAAAAAAAAQEAAAAAAAAAHAAAAAAA
 	AAAAAAAAAAAAAM4=
@@ -248,35 +246,7 @@
 	ohYYWE5TT2JqZWN0CBEaJCkyN0lMUVNXXWRqd36nqauwu8TMzwAAAAAAAAEBAAAAAAAA
 	ABkAAAAAAAAAAAAAAAAAAADY
 	</data>
-	<key>ShouldRestoreContent</key>
-	<false/>
-	<key>ShowActiveProcessArgumentsInTabTitle</key>
-	<false/>
-	<key>ShowActiveProcessArgumentsInTitle</key>
-	<false/>
-	<key>ShowActiveProcessInTabTitle</key>
-	<false/>
-	<key>ShowActiveProcessInTitle</key>
-	<false/>
-	<key>ShowActivityIndicatorInTab</key>
-	<true/>
-	<key>ShowCommandKeyInTitle</key>
-	<false/>
-	<key>ShowDimensionsInTitle</key>
-	<false/>
-	<key>ShowRepresentedURLInTabTitle</key>
-	<true/>
-	<key>ShowRepresentedURLInTitle</key>
-	<false/>
-	<key>ShowRepresentedURLPathInTabTitle</key>
-	<true/>
-	<key>ShowRepresentedURLPathInTitle</key>
-	<false/>
-	<key>ShowShellCommandInTitle</key>
-	<false/>
-	<key>ShowTTYNameInTitle</key>
-	<false/>
-	<key>ShowWindowSettingsNameInTitle</key>
+	<key>StrictVTKeypad</key>
 	<false/>
 	<key>TextBoldColor</key>
 	<data>
@@ -315,14 +285,8 @@
 	<true/>
 	<key>UseBrightBold</key>
 	<true/>
-	<key>columnCount</key>
-	<integer>124</integer>
 	<key>name</key>
 	<string>Everforest Dark Hard</string>
-	<key>rowCount</key>
-	<integer>54</integer>
-	<key>shellExitAction</key>
-	<integer>1</integer>
 	<key>type</key>
 	<string>Window Settings</string>
 	<key>useOptionAsMetaKey</key>
