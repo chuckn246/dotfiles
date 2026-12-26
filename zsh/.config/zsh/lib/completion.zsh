@@ -13,55 +13,27 @@ bindkey -M menuselect '^xn' accept-and-infer-next-history  # Next
 bindkey -M menuselect '^xu' undo                           # Undo
 
 # Completion options
-_comp_options+=(globdots)
 unsetopt menu_complete
 setopt automenu auto_list complete_in_word
 # setopt noautomenu nomenucomplete always_to_end
 
-autoload -Uz compinit
+# A fresh non-login shell has not run .zprofile.
+fpath=("${ZDOTDIR}/completions" "${fpath[@]}")
 
-# Load fzf completions
-if ! (( $+functions[_fzf_complete] )); then
+# Reuse the dump and let compinit check for new completions.
+autoload -Uz compinit
+if [[ -d "${ZCOMPDUMP:h}" ]] || command mkdir -p -- "${ZCOMPDUMP:h}"; then
+  compinit -d "$ZCOMPDUMP" || return 1
+else
+  compinit -D || return 1
+fi
+_comp_options+=(globdots)
+
+# Load fzf after completion widgets have been initialized.
+if [[ -n "$HOMEBREW_PREFIX" ]] && ! (( $+functions[_fzf_complete] )); then
   FZF_DIR="${HOMEBREW_PREFIX}/opt/fzf/shell"
   [[ -r "$FZF_DIR/completion.zsh" ]] && source "$FZF_DIR/completion.zsh"
   [[ -r "$FZF_DIR/key-bindings.zsh" ]] && source "$FZF_DIR/key-bindings.zsh"
-fi
-
-# Zsh completion initialization
-# - Fast startup via compinit -C
-# - Rebuilds stale .zcompdump in the background
-# - Prevents multiple tabs from rebuilding at the same time
-
-# Lockfile to serialize background rebuilds
-zcompdump_lock="${ZCOMPDUMP}.lock"
-
-# Check if the dump is stale or missing
-# - (#qN.mh+24) -> only matches if $ZCOMPDUMP modified in last 24h
-# - -s "$ZCOMPDUMP.zwc" -> check if binary compiled dump exists
-# - "$ZCOMPDUMP" -nt "$ZCOMPDUMP.zwc" -> rebuild if source newer than binary
-if [[ -n "$ZCOMPDUMP"(#qN.mh+24) && (! -s "$ZCOMPDUMP.zwc" || "$ZCOMPDUMP" -nt "$ZCOMPDUMP.zwc") ]]; then
-  # Fast startup: trust current dump even if stale
-  compinit -C -d "$ZCOMPDUMP"
-    # Background rebuild in a subshell
-  {
-    # Only one tab will succeed in creating the lock directory
-    if mkdir "$zcompdump_lock" 2>/dev/null; then
-
-      # Full rebuild of the .zcompdump file
-      compinit -d "$ZCOMPDUMP"
-
-      # Compile the dump to binary for faster future startups
-      # -R = replace atomically
-      # -- = end of options (safe if filename has dashes)
-      zcompile -R -- "$ZCOMPDUMP"
-
-      # Release the lock for other tabs
-      rmdir "$zcompdump_lock"
-    fi
-  } &!  # &! = run in background, suppress job control messages
-else
-  # If dump is fresh, just trust it (fastest path)
-  compinit -C -d "$ZCOMPDUMP"
 fi
 
 # Defaults
@@ -131,21 +103,9 @@ zstyle ':completion:*:history-words' menu yes
 zstyle ':completion:*:*:-command-:*:*' group-order aliases builtins functions commands
 zstyle ':completion:*' keep-prefix true
 
-setup_ssh_hosts() {
-  local includes hosts_from_config hosts_from_includes hosts_from_known all_hosts
-
-  # Parse Include directives in ~/.ssh/config
-  includes=(${=${${${${(@M)${(f)"$(<~/.ssh/config 2>/dev/null)"}:#Include *}#Include }:#*\**}:#*\?*}})
-  hosts_from_config=(${=${${${${(@M)${(f)"$(<~/.ssh/config 2>/dev/null)"}:#Host *}#Host }:#*\**}:#*\?*}})
-  hosts_from_includes=(${=${${${${(@M)${(f)"$(<~/.ssh/${^includes} 2>/dev/null)"}:#Host *}#Host }:#*\**}:#*\?*}})
-  hosts_from_known=(${=${=${=${${(f)"$(<{/etc/ssh/ssh_,~/.ssh/}known_hosts(|2)(N) 2>/dev/null)"}%%[#| ]*}//\]:[0-9]*/ }//,/ }//\[/ })
-  all_hosts=(${hosts_from_config[@]} ${hosts_from_includes[@]} ${hosts_from_known[@]})
-
-  reply=(${all_hosts[@]})
-}
-
-# Lazy evaluation for :completion:*:hosts
-zstyle -e ':completion:*:hosts' hosts 'setup_ssh_hosts'
+# Let Zsh parse SSH config and known hosts, including legacy files.
+zstyle ':completion:*:hosts' known-hosts-files \
+  /etc/ssh/ssh_known_hosts /etc/ssh/ssh_known_hosts2 ~/.ssh/known_hosts ~/.ssh/known_hosts2
 
 # Don't complete uninteresting users
 zstyle ':completion:*:*:*:users' ignored-patterns \
