@@ -204,7 +204,7 @@
   email = chuckn246@gmail.com
 
   # Path to SSH public key for signing
-  signingkey = ~/.ssh/keys/git/git_signing.pub
+  signingkey = ~/.ssh/keys/id_ed25519_git_signing.pub
 
 
 [web]
