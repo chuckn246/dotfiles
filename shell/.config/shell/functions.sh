@@ -29,7 +29,7 @@ avv() {
 
 
 crtchk() {
-  local url website
+  local url website host port
 
   if [[ $# -ge 1 ]]; then
     url="${1}"
@@ -45,15 +45,27 @@ crtchk() {
 
   # Accept hostname or URL: example.com, https://example.com/path, example.com:8443
   website="${url#*://}"
-  website="${website%%/*}"
-
-  # if command -v nmap >/dev/null 2>&1; then
-  #   nmap -p 443 --script ssl-cert "${website}"
+  website="${website%%[/?#]*}"
+  if [[ ! $website =~ ^([a-zA-Z0-9_.-]+|\[[a-fA-F0-9:]+\])(:[0-9]+)?$ ]]; then
+    printf '[ERROR] Expected a host with an optional numeric port.\n' >&2
+    return 2
+  fi
+  case "$website" in
+    *']') host="$website"; port=443 ;;
+    *:*) host="${website%:*}"; port="${website##*:}" ;;
+    *) host="$website"; port=443 ;;
+  esac
+  if [[ ${#port} -gt 5 ]] || (( 10#$port < 1 || 10#$port > 65535 )); then
+    printf '[ERROR] Invalid port.\n' >&2
+    return 2
+  fi
+  local server_name="${host#\[}"
+  server_name="${server_name%\]}"
 
   if command -v openssl >/dev/null 2>&1; then
     openssl s_client \
-      -connect "${website}:443" \
-      -servername "${website}" \
+      -connect "${host}:${port}" \
+      -servername "${server_name}" \
       </dev/null 2>/dev/null |
       openssl x509 -noout -subject -issuer -dates -ext subjectAltName
 
@@ -64,7 +76,7 @@ crtchk() {
         /^\*/ && cert { print }'
 
   else
-    printf '[ERROR} Neither nmap, openssl, nor curl are available.\n' >&2
+    printf '[ERROR] Neither openssl nor curl is available.\n' >&2
     return 1
   fi
 }
