@@ -1,24 +1,25 @@
-# SSH Key Management
+# Skip remote sessions and shells without an agent socket.
+[[ -z $SSH_CONNECTION && -n $SSH_AUTH_SOCK ]] || return 0
+(( $+commands[ssh-add] )) || return 0
 
+# Success means keys are already loaded. Status 2 means no agent.
 if ssh-add -l >/dev/null 2>&1; then
-  # Agent exists and is responding - do nothing
-  :
-elif [[ -n "${SSH_CONNECTION}" ]]; then
-  # In SSH session - Don't try to start local agent or load keys
-  :
+  return 0
 else
-    case $(uname -s) in
-      "Darwin")
-        # macOS: Load keys from Keychain
-        ssh-add --apple-load-keychain 2>/dev/null
-        ;;
-      "Linux")
-        #  Linux: Find and add all private keys in ~/.ssh/
-        if grep -qslR "PRIVATE" "${HOME}/.ssh/" 2>/dev/nul; then
-          ssh-add -l >/dev/null 2>&1 || ( grep -slR "PRIVATE" "${HOME}/.ssh/" | xargs ssh-add )
-        fi
-        ;;
-    esac
+  [[ $? == 1 ]] || return 0
 fi
 
-# vim: ft=zsh ts=8 sts=2 sw=2 sr et
+case $OSTYPE in
+  darwin*)
+    ssh-add --apple-load-keychain 2>/dev/null
+    ;;
+  linux*)
+    # Optional Zsh array in ~/.local/etc/shell/local.env, for example
+    # SSH_ADD_KEYS=("$HOME/.ssh/id_ed25519")
+    if (( ${#SSH_ADD_KEYS[@]} )) && [[ -t 0 ]]; then
+      ssh-add "${SSH_ADD_KEYS[@]}"
+    fi
+    ;;
+esac
+
+# vim: ft=zsh ts=2 sts=2 sw=2 sr et
