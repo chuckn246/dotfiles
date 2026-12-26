@@ -1,7 +1,8 @@
 HISTFILE="${XDG_STATE_HOME}/zsh/history"
 HISTSIZE=200000
 SAVEHIST=200000
-export HISTFILE HISTSIZE SAVEHIST
+# Keep Zsh history settings out of child shells.
+typeset +x HISTFILE HISTSIZE SAVEHIST
 
 alias h="fc -li 1"
 
