@@ -1,26 +1,19 @@
-# Handle existing file
-if [[ ! -z "$filename" ]]; then
-  while true; do
-    printf '%s\n' "$filename exists!"
-    vared -p "Please choose (e)dit, (d)elete or e(x)it: " -c solution
-    case "$solution" in
-      "E"|"e")
-        vim "$filename"
-        break
-        ;;
-      "D"|"d")
-        rm "$filename"
-        break
-        ;;
-      "X"|"x")
-        printf '%s\n' "Exiting.."
-        break
-        ;;
-      *)
-        printf '%s\n' "Please choose (e)dit, (d)elete or e(x)it"
-        ;;
-    esac
-  done
+emulate -L zsh
+local filename=$1 solution
+if (( $# != 1 )) || [[ ! -f $filename || -L $filename ]]; then
+  print -u2 'Usage: mkuhoh <existing-regular-file>'
+  return 2
 fi
+
+print -r -- "$filename exists!"
+while true; do
+  solution=''
+  vared -p "Please choose (e)dit, (d)elete or e(x)it: " solution || return 1
+  case "$solution" in
+    [Ee]) vim -- "$filename"; return $? ;;
+    [Dd]) command rm -i -- "$filename"; return $? ;;
+    [Xx]) return 0 ;;
+  esac
+done
 
 # vim: ft=zsh ts=2 sts=2 sw=2 sr et

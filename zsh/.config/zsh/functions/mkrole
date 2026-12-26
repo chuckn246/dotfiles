@@ -1,15 +1,27 @@
-dirs=(defaults handlers tasks templates files)
-for dir in "${dirs[@]}"; do
-  mkdir -p "$1"/"$dir";
-done
+emulate -L zsh
+setopt noclobber
 
-# Create README
-printf "%s\n" "# ${1:u}" > "$1"/README.md
+if (( $# != 1 )) || [[ -z $1 ]]; then
+  print -u2 'Usage: mkrole <new-role-directory>'
+  return 2
+fi
 
-# Create main.yml in each directory
-for subdir in "${dirs[@]:0:3}"; do
-  printf '%s\n\n%s' "---" "# vim: ft=yaml ts=2 sts=2 sw=2 sr et" \
-    > "$1"/"$subdir"/main.yml;
+local role=${1%/}
+if [[ -z $role || -e $role || -L $role ]]; then
+  print -u2 -r -- "Refusing to replace an existing path: $1"
+  return 1
+fi
+
+# Create the role itself exclusively, even with the interactive mkdir alias.
+command mkdir -p -- "${role:h}" || return 1
+command mkdir -- "$role" || return 1
+command mkdir -- "$role"/{defaults,handlers,tasks,templates,files} || return 1
+
+print -r -- "# ${role:t:u}" > "$role/README.md" || return 1
+local subdir
+for subdir in defaults handlers tasks; do
+  printf '%s\n\n%s\n' "---" "# vim: ft=yaml ts=2 sts=2 sw=2 sr et" \
+    > "$role/$subdir/main.yml" || return 1
 done
 
 # vim: ft=zsh ts=2 sts=2 sw=2 sr et

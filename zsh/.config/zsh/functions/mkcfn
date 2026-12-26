@@ -1,7 +1,22 @@
-filename="$1"
-if ! [ -z "$filename" ]; then
-  if ! [ -r "$filename" ]; then
-    cat << EOF > "$filename"
+emulate -L zsh
+setopt noclobber
+
+if (( $# != 1 )) || [[ -z $1 ]]; then
+  print -u2 "Usage: $0 <filename>"
+  return 2
+fi
+
+local filename=$1
+if [[ -L $filename || ( -e $filename && ! -f $filename ) ]]; then
+  print -u2 -r -- "Refusing a symlink or special file: $filename"
+  return 1
+fi
+if [[ -e $filename ]]; then
+  mkuhoh "$filename"
+  return $?
+fi
+
+cat > "$filename" <<'EOF' || return 1
 AWSTemplateFormatVersion: 2010-09-09
 
 Description:
@@ -35,12 +50,6 @@ Outputs:
 
 # vim: ft=yaml.cloudformation ts=2 sts=2 sw=2 sr et
 EOF
-    vim "$filename"
-  else
-    mkuhoh "$filename"
-  fi
-  else
-    printf '%s\n' "Please provide an argument as filename"
-fi
+vim -- "$filename"
 
 # vim: ft=zsh ts=2 sts=2 sw=2 sr et
