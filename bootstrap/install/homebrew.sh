@@ -1,77 +1,39 @@
 #!/usr/bin/env bash
 
 set -euo pipefail
+unset CDPATH
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 
-REPO_ROOT="$(
-  cd "$(dirname "${BASH_SOURCE[0]}")/../.." &&
-  pwd
-)"
-
-install_homebrew() {
-  local homebrew_base_url="https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh"
-  local tmpdir
-
-  printf '[INFO] Installing homebrew\n'
-
-  tmpdir="$(mktemp -d)"
-  trap 'rm -rf "'"${tmpdir}"'"' EXIT
-
-  curl \
-    --silent \
-    --show-error \
-    --fail \
-    --location \
-    --output "${tmpdir}/install.sh" \
-    "${homebrew_base_url}"
-
-  /bin/bash "${tmpdir}/install.sh"
-}
-
-# Homebrew's prefix (and therefore brew's own binary path) differs by
-# architecture - /opt/homebrew on Apple Silicon, /usr/local on Intel.
-# Hardcoding one silently breaks the other.
-brew_prefix_for_arch() {
-  case "$(uname -m)" in
-    arm64) printf '/opt/homebrew' ;;
-    x86_64) printf '/usr/local' ;;
-    *) printf '[ERROR] Unsupported architecture: %s\n' "$(uname -m)" >&2; return 1 ;;
-  esac
-}
-
-OS_NAME="$(uname)"
-case "${OS_NAME}" in
-    "Darwin")
-      ;;
-    "Linux")
-      printf '[INFO] Linux detected -- skipping\n'
-      exit 0
-      ;;
-    *)
-      printf '[ERROR] Unsupported operating system: %s\n' "${OS_NAME}" >&2
-      exit 1
-      ;;
+case "$(uname -s)" in
+  Darwin) ;;
+  Linux) printf '[INFO] Skipping Homebrew on Linux.\n'; exit 0 ;;
+  *) printf '[ERROR] Unsupported operating system.\n' >&2; exit 1 ;;
 esac
 
-if ! command -v brew >/dev/null 2>&1; then
-  if ! command -v curl >/dev/null 2>&1; then
-    printf '[ERROR] Missing dependency: curl\n' >&2
-    exit 1
-  fi
-
-  if ! install_homebrew; then
-      printf '[ERROR] Trouble installing homebrew!\n' >&2
-      exit 1
-  else
-    brew_prefix="$(brew_prefix_for_arch)"
-    eval "$("${brew_prefix}/bin/brew" shellenv)"
-  fi
-else
-  printf '[INFO] brew already installed!\n'
+brew_path="$(command -v brew || true)"
+if [[ -z $brew_path ]]; then
+  case "$(uname -m)" in
+    arm64) brew_path=/opt/homebrew/bin/brew ;;
+    x86_64) brew_path=/usr/local/bin/brew ;;
+    *) printf '[ERROR] Unsupported architecture.\n' >&2; exit 1 ;;
+  esac
 fi
 
-printf '[INFO] Installing Homebrew packages\n'
-HOMEBREW_NO_ANALYTICS=1 \
-HOMEBREW_REQUIRE_TAP_TRUST=1 \
-brew bundle --file="${REPO_ROOT}/bootstrap/brew/Brewfile"
+export HOMEBREW_NO_ANALYTICS=1
+export HOMEBREW_REQUIRE_TAP_TRUST=1
+if [[ ! -x $brew_path ]]; then
+  printf '[INFO] Installing Homebrew\n'
+  tmpdir=$(mktemp -d)
+  trap 'rm -rf -- "$tmpdir"' EXIT
+  curl --disable --fail --silent --show-error --location \
+    --output "$tmpdir/install.sh" \
+    https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh
+  /bin/bash "$tmpdir/install.sh"
+fi
 
-# vim: ft=sh ts=2 sts=2 sw=2 sr et
+env_setup="$("$brew_path" shellenv bash)"
+eval "$env_setup"
+printf '[INFO] Installing Homebrew packages\n'
+"$brew_path" bundle --file="$root/brew/Brewfile"
+
+# vim: ft=bash ts=2 sts=2 sw=2 sr et

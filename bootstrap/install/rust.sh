@@ -11,7 +11,7 @@ install_rust() {
   local rust_download_url="https://sh.rustup.rs"
 
   printf '[INFO] Installing Rust\n'
-  curl \
+  curl --disable \
     --silent \
     --show-error \
     --fail \
@@ -40,6 +40,13 @@ ensure_linker() {
   fi
 }
 
+if [[ -x $CARGO_HOME/bin/rustup ]]; then
+  verify_default_toolchain
+  ensure_linker
+  "$CARGO_HOME/bin/rustc" --version
+  exit 0
+fi
+
 if command -v cargo >/dev/null 2>&1; then
   printf '[INFO] Rust already installed!\n'
   exit 0
@@ -50,11 +57,7 @@ if ! command -v curl >/dev/null 2>&1; then
   exit 1
 fi
 
-if ! install_rust; then
-  printf '[ERROR] Trouble installing Rust!\n' >&2
-  exit 1
-fi
-
+install_rust
 verify_default_toolchain
 ensure_linker
 
