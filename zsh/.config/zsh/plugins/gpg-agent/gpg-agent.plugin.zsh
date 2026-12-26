@@ -1,17 +1,30 @@
-export GPG_TTY=$TTY
+# GnuPG reads the current terminal from the environment for each request.
+[[ -n $TTY ]] && export GPG_TTY="$TTY"
 
-# Fix for passphrase prompt on the correct tty
-# See https://www.gnupg.org/documentation/manuals/gnupg/Agent-Options.html#option-_002d_002denable_002dssh_002dsupport
-function _gpg-agent_update-tty_preexec {
-  gpg-connect-agent updatestartuptty /bye &>/dev/null
+# SSH agents share a terminal across tabs. Run this in an older tab if
+# a GnuPG-backed SSH passphrase prompt appears on the wrong terminal.
+gpg-refresh-tty() {
+  [[ -n $TTY ]] || return 1
+  export GPG_TTY="$TTY"
+  command gpg-connect-agent updatestartuptty /bye >/dev/null
 }
-autoload -U add-zsh-hook
-add-zsh-hook preexec _gpg-agent_update-tty_preexec
 
-# If enable-ssh-support is set, fix ssh agent integration
-if [[ $(gpgconf --list-options gpg-agent 2>/dev/null | awk -F: '$1=="enable-ssh-support" {print $10}') = 1 ]]; then
-  unset SSH_AGENT_PID
-  if [[ "${gnupg_SSH_AUTH_SOCK_by:-0}" -ne $$ ]]; then
-    export SSH_AUTH_SOCK="$(gpgconf --list-dirs agent-ssh-socket)"
+# Only GnuPG's SSH support needs a startup TTY update. Leave forwarded
+# sockets and the normal macOS SSH agent alone.
+() {
+  (( $+commands[gpgconf] && $+commands[gpg-connect-agent] )) || return 0
+  [[ -n $SSH_CONNECTION && -n $SSH_AUTH_SOCK ]] && return 0
+
+  local enabled socket
+  enabled=$(command gpgconf --list-options gpg-agent 2>/dev/null |
+    awk -F: '$1 == "enable-ssh-support" { print $10 }')
+  [[ $enabled == 1 ]] || return 0
+
+  socket=$(command gpgconf --list-dirs agent-ssh-socket 2>/dev/null) || return 0
+  [[ -n $socket ]] || return 0
+  gpg-refresh-tty 2>/dev/null || return 0
+  if [[ ${gnupg_SSH_AUTH_SOCK_by:-0} != $$ ]]; then
+    unset SSH_AGENT_PID
+    export SSH_AUTH_SOCK="$socket"
   fi
-fi
+}
