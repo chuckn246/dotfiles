@@ -1,117 +1,110 @@
-# If not running interactively, don't do anything
-case $- in
-    *i*) ;;
-      *) return;;
+# Interactive shells only, including Bash launched from Zsh.
+[[ $- == *i* ]] || return 0
+
+export SHELL_NAME=bash
+export SHELL_VERSION="${BASH_VERSION}"
+
+# Bash history
+export XDG_STATE_HOME="${XDG_STATE_HOME:-$HOME/.local/state}"
+
+case ${HISTFILE-} in
+  "$HOME/.bash_history"|"${XDG_STATE_HOME}/zsh/history")
+    HISTFILE="${XDG_STATE_HOME}/bash/history"
+    [[ -d ${HISTFILE%/*} ]] || mkdir -p -m 700 "${HISTFILE%/*}"
+    ;;
 esac
 
-# Use a vi-style command line editing interface
+HISTCONTROL=ignoreboth
+HISTSIZE=10000
+HISTFILESIZE=20000
+HISTTIMEFORMAT='%F %H:%M: '
+shopt -s histappend
+
+# A direct non-login shell may not have inherited the shared environment.
+export XDG_CONFIG_HOME="${XDG_CONFIG_HOME:-${HOME}/.config}"
+if [[ -z ${XDG_DATA_HOME:-} || -z ${XDG_STATE_HOME:-} ]] &&
+   [[ -r "$XDG_CONFIG_HOME/shell/environment.sh" ]]; then
+  . "${XDG_CONFIG_HOME}/shell/environment.sh"
+fi
+
 set -o vi
-
-# check the window size after each command and, if necessary,
-# update the values of LINES and COLUMNS.
 shopt -s checkwinsize
-
-# "**" used in a pathname expansion context will match all
-# files and zero or more directories and subdirectories.
 shopt -s globstar 2>/dev/null || true
-
-# append to the history file, don't overwrite it
-shopt -s histappend 2>/dev/null || true
-
-# Set secure umask
 umask 022
 
-# GPG
-GPG_TTY=$(tty)
-export GPG_TTY
+if [[ -t 0 ]]; then
+  GPG_TTY=$(tty)
+  export GPG_TTY
+  stty -ixon
+fi
 
-# Disable <C-s> functionality for vim.surround
-stty -ixon
-
-# enable color support of ls and also add handy aliases
-if command -v dircolors >/dev/null; then
-  if [ -f "${HOME}/.dircolors" ]; then
+# Keep the shared color palette unless a personal .dircolors overrides it.
+if command -v dircolors >/dev/null 2>&1; then
+  if [[ -r "${HOME}/.dircolors" ]]; then
     eval "$(dircolors -b "${HOME}/.dircolors")"
-  else
+  elif [[ -z ${LS_COLORS:-} ]]; then
     eval "$(dircolors -b)"
   fi
 fi
 
-# Bash Completion
 if ! shopt -oq posix; then
-  for completion in \
-    "/etc/bash_completion" \
-    "/usr/share/bash-completion/bash_completion" \
-    "/usr/local/etc/profile.d/bash_completion.sh" \
-    "/usr/local/share/bash-completion/bash_completion" \
-    "/opt/homebrew/etc/profile.d/bash_completion.sh" \
-    "/opt/homebrew/share/bash-completion/bash_completion"
-  do
-    if [ -r "${completion}" ]; then
-      . "${completion}"
-      break
-    fi
-  done
-
-  if command -v aws_completer >/dev/null; then
-    complete -C "$(command -v aws_completer)" aws
+  if [[ -z ${BASH_COMPLETION_VERSINFO[0]:-} ]]; then
+    for completion in \
+      /etc/bash_completion \
+      /usr/share/bash-completion/bash_completion \
+      /usr/local/etc/profile.d/bash_completion.sh \
+      /usr/local/share/bash-completion/bash_completion \
+      /opt/homebrew/etc/profile.d/bash_completion.sh \
+      /opt/homebrew/share/bash-completion/bash_completion
+    do
+      if [[ -f ${completion} && -r ${completion} ]]; then
+        . "${completion}"
+        break
+      fi
+    done
+    unset completion
   fi
 
-  if command -v bao >/dev/null; then
-    complete -C "$(command -v bao)" bao
+  if command -v aws_completer >/dev/null 2>&1; then
+    complete -C aws_completer aws
   fi
-
-  # Terraform completions
+  if command -v bao >/dev/null 2>&1; then
+    complete -C bao bao
+  fi
   if command -v terraform >/dev/null 2>&1; then
-    complete -o nospace -C "$(command -v terraform)" terraform
-    complete -o nospace -C "$(command -v terraform)" tf
+    complete -o nospace -C terraform terraform tf
+  fi
+  if command -v terragrunt >/dev/null 2>&1; then
+    complete -o nospace -C terragrunt terragrunt tg
   fi
 
-  # Terragrunt completions
-  if  command -v terragrunt >/dev/null 2>&1; then
-    complete -o nospace -C "$(command -v terragrunt)" terragrunt
-    complete -o nospace -C "$(command -v terragrunt)" tg
-  fi
-
-  # fzf key bindings
   if command -v fzf >/dev/null 2>&1; then
-    FZF_DIR="${HOMEBREW_PREFIX}/opt/fzf/shell"
-    if [ -r "${FZF_DIR}/key-bindings.bash" ]; then
-      source "${FZF_DIR}/key-bindings.bash"
-    elif [ -r /usr/share/doc/fzf/examples/key-bindings.bash ]; then
-      source /usr/share/doc/fzf/examples/key-bindings.bash
-    elif [ -r /usr/share/fzf/key-bindings.bash ]; then
-      source /usr/share/fzf/key-bindings.bash
-    fi
-    if [ -r "${FZF_DIR}/completion.bash" ]; then
-      source "${FZF_DIR}/completion.bash"
-    elif [ -r /usr/share/doc/fzf/examples/completion.bash ]; then
-      source /usr/share/doc/fzf/examples/completion.bash
-    elif [ -r /usr/share/fzf/completion.bash ]; then
-      source /usr/share/fzf/completion.bash
-    fi
-  fi
-
-  #if [ -f "${HOME}/.hosts" ]; then
-  #  complete -A hostname -o default curl dig host nc netcat ping telnet wget
-  #fi
-fi
-
-# load extra files - aliases, functions, etc.
-if [ -d "${HOME}/.bashrc.d" ]; then
-  for file in "${HOME}"/.bashrc.d/*; do
-    if [ -r "${file}" ]; then
-      . "${file}"
-    fi
-  done
-  unset file
-fi
-
-# Add SSH keys to agent
-if [ -x "${HOME}/.local/bin/loadkeys" ]; then
-  if grep -qR "PRIVATE KEY" "${HOME}/.ssh/"; then
-    "${HOME}/.local/bin/loadkeys"
+    for script in key-bindings.bash completion.bash; do
+      for dir in "${HOMEBREW_PREFIX:-/opt/homebrew}/opt/fzf/shell" \
+                 /usr/local/opt/fzf/shell /usr/share/doc/fzf/examples /usr/share/fzf; do
+        if [[ -r "${dir}/${script}" ]]; then
+          . "${dir}/${script}"
+          break
+        fi
+      done
+    done
+    unset script dir
   fi
 fi
 
-# vim: ft=sh ts=2 sts=2 sw=2 sr et
+# Load shared interactive settings and the prompt before local overrides.
+for file in "${XDG_CONFIG_HOME}"/shell/{aliases,functions}.sh \
+            "${XDG_CONFIG_HOME}/bash/prompt.sh" "${HOME}"/.bashrc.d/*; do
+  if [[ -f ${file} && -r ${file} ]]; then
+    . "${file}"
+  fi
+done
+unset file
+
+# Opt in from .bashrc.d if this machine uses the local loadkeys helper.
+if [[ ${BASH_LOADKEYS:-0} == 1 && -t 0 && -z ${SSH_CONNECTION:-} &&
+      -x "${HOME}/.local/bin/loadkeys" ]]; then
+  "${HOME}/.local/bin/loadkeys"
+fi
+
+# vim: ft=bash ts=2 sts=2 sw=2 sr et
