@@ -15,39 +15,27 @@ prompt_chaz_help () {
   If root, then user is '<color5>'
   Current working directory is '<color3>'
 
-  # Additional Prompts (Left of PS1)
-  If SSH connection, display IP address and color user/host orange.
-  Debian chroot and Docker are '<color4>'
+  SSH sessions default to yellow. Root always uses the fifth color.
+  The optional prefix identifies a Debian chroot or Docker container.
 
-  # Additional Prompts (Right of PS1)
-  Git status:
-    - branch name
-    - untracked file (%)
+  Git status follows the working directory:
+    - branch name and current operation, if any
     - unstaged file (*)
     - staged file (+)
-    - commits ahead/behind remote (+N/-N)
-
-  # RPROMPT
-  Exit code of last command
+    - untracked file (%)
+    - commits ahead/behind the upstream branch (+N/-N)
 
 EOF
 }
 
 prompt_chaz_setup() {
-  autoload -Uz vcs_info
+  autoload -Uz add-zsh-hook vcs_info
 
+  # Let vcs_info handle branches and operations. One status query
+  # supplies all change markers and upstream counts.
   zstyle ':vcs_info:*' enable git
-  # zstyle ':vcs_info:*' debug true
-
-  # reason for the duplicate?
-  # zstyle ':vcs_info:*' check-for-changes true
-
-  # Configure vcs_info
-  # zstyle ':vcs_info:git:*' use-simple true
-  zstyle ':vcs_info:*' check-for-changes true
-  zstyle ':vcs_info:git*+set-message:*' hooks git-untracked git-st
-  zstyle ':vcs_info:*' stagedstr '+'
-  zstyle ':vcs_info:*' unstagedstr '*'
+  zstyle ':vcs_info:git:*' check-for-changes false
+  zstyle ':vcs_info:git*+set-message:*' hooks chaz-git-status
   zstyle ':vcs_info:git:*' formats '(%b%u%c%m)'
   zstyle ':vcs_info:git:*' actionformats '(%b|%a%u%c%m)'
 
@@ -63,7 +51,7 @@ prompt_chaz_setup() {
   pcc[4]=${4:-'yellow'}
   pcc[5]=${5:-'red'}
 
-  # Colored brackets 1: [], 2: <>, 3: ()
+  # Colored brackets
   pc['1o']="%F{$pcc[1]}[%f"
   pc['1c']="%F{$pcc[1]}]%f"
   pc['2o']="%F{$pcc[1]}<%f"
@@ -87,84 +75,58 @@ prompt_chaz_setup() {
     p_user="%F{$pcc[2]}%n%f"
   fi
 
-  # Connected via ssh?
-  if [[ -n "$SSH_CONNECTION" ]]; then
-    remote_ip='$(echo $SSH_CONNECTION | cut -d" " -f1)'
-  fi
-
-  # Debian chroot?
-  if [[ -r /etc/debian_chroot ]]; then
-    chroot='$(cat /etc/debian_chroot | cut -d" " -f1)'
-    p_prefix="$pc['3o']$chroot$pc['3c']$pc['1o']"
-  fi
-
-  # Running Docker?
+  # Optional environment prefix
   if [[ -r /.dockerenv ]]; then
-    docker="docker"
-    p_prefix="$pc['3o']$docker$pc['3c']$pc['1o']"
+    p_prefix="$pc['3o']docker$pc['3c']$p_prefix"
+  elif [[ -r /etc/debian_chroot ]]; then
+    local chroot_name rest
+    read -r chroot_name rest < /etc/debian_chroot
+    psvar[1]=$chroot_name
+    p_prefix="$pc['3o']%1v$pc['3c']$p_prefix"
   fi
 
-  # Build the main prompt
   PROMPT=$p_prefix$p_user@$p_host:$p_cwd$p_suffix$p_vcs$p_end
-
-  # Build the right prompt
-  # if [[ -n "$remote_ip" ]]; then
-  #   RPROMPT="$pc['3o']$remote_ip$pc['3c'] $p_prefix$p_exit$p_suffix"
-  # else
-  #   RPROMPT="$p_prefix$p_exit$p_suffix"
-  # fi
-
   add-zsh-hook precmd prompt_chaz_precmd
 }
 
-
 prompt_chaz_precmd() {
-  setopt noxtrace noksharrays localoptions prompt_subst
-  local exitstatus=$?
-  local git_dir git_ref
-
-  psvar=()
-  [[ $exitstatus -ge 128 ]] && psvar[1]=" $signals[$exitstatus-127]" || psvar[1]=""
-
+  emulate -L zsh
   [[ -o interactive ]] && jobs -l
 
+  # %2v displays the value literally, even with prompt_subst enabled.
   vcs_info
-  [[ -n $vcs_info_msg_0_ ]] && psvar[2]="$vcs_info_msg_0_"
+  psvar[2]=$vcs_info_msg_0_
 }
 
-
-+vi-git-untracked() {
-  if [[ $(git rev-parse --is-inside-work-tree 2> /dev/null) == 'true' ]] && \
-    git status --porcelain | grep -q '^?? ' 2> /dev/null ; then
-    hook_com[staged]+='%'
-  fi
-}
-
-
-+vi-git-st() {
++vi-chaz-git-status() {
+  emulate -L zsh
+  local -a records counts
   local ahead behind
-  local -a gitstatus
+  records=("${(@f)$(command git --no-optional-locks status \
+    --porcelain=v2 --branch --ahead-behind --no-renames \
+    --ignore-submodules=dirty 2>/dev/null)}") || return 0
 
-  # Exit early in case the worktree is on a detached HEAD
-  git rev-parse ${hook_com[branch]}@{upstream} >/dev/null 2>&1 || return 0
+  # Tracked records begin with "1 XY" or "2 XY". X describes the index,
+  # Y the worktree. A dot means unchanged. "u" denotes a conflict.
+  if (( ${records[(I)u *]} )); then
+    hook_com[unstaged]='*'
+    hook_com[staged]='+'
+  else
+    (( ${records[(I)[12] ?[^.]*]} )) && hook_com[unstaged]='*'
+    (( ${records[(I)[12] [^.]*]} )) && hook_com[staged]='+'
+  fi
+  (( ${records[(I)\? *]} )) && hook_com[staged]+='%'
 
-  local -a ahead_and_behind=(
-    $(git rev-list --left-right --count HEAD...${hook_com[branch]}@{upstream} 2>/dev/null)
-  )
-
-  ahead=${ahead_and_behind[1]:-0}
-  behind=${ahead_and_behind[2]:-0}
-
-  ahead=${ahead//[[:space:]]/}
-  behind=${behind//[[:space:]]/}
-
-  (( ahead )) && gitstatus+=( " +${ahead}" )
-  (( behind )) && gitstatus+=( " -${behind}" )
-
-  # (( $ahead )) && gitstatus+=( " +${ahead}" )
-  # (( $behind )) && gitstatus+=( " -${behind}" )
-
-  hook_com[misc]+=${(j:/:)gitstatus}
+  # The branch.ab header is present only for a known upstream.
+  local ab=${records[(r)\# branch.ab *]}
+  if [[ -n $ab ]]; then
+    ahead=${ab[(w)3]}
+    behind=${ab[(w)4]}
+    [[ $ahead == +<1-> ]] && counts+=(" $ahead")
+    [[ $behind == -<1-> ]] && counts+=(" $behind")
+    hook_com[misc]+=${(j:/:)counts}
+  fi
+  return 0
 }
 
 prompt_chaz_setup "$@"
