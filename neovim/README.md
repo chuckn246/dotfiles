@@ -36,3 +36,30 @@ lazy.nvim will bootstrap automatically and install the configured plugins. Addit
 
 - Configuration is independent of traditional Vim.
 - Plugin versions are tracked through lazy.nvim.
+
+## Markdown Wiki Integration
+
+Custom Markdown navigation and linking utilities implemented in
+[markdown-wiki.lua](.config/nvim/plugin/markdown-wiki.lua).
+
+- Fuzzy page searching by title and filename.
+- Automatic relative Markdown link generation.
+- Heading selection and linking.
+- Visual selection link insertion.
+- New page templates.
+- Support for Zensical, MkDocs, Obsidian and standalone Markdown
+  collections.
+
+Requires Neovim 0.11+ and fzf with its Vim integration.
+Marksman and render-markdown.nvim are optional.
+
+| Mapping | Action |
+| --- | --- |
+| `<leader>mf` | Find page |
+| `<leader>mi` | Insert page link |
+| `<leader>mh` | Insert heading link |
+| `<leader>mn` | Create page |
+| `<leader>um` | Toggle Markdown rendering |
+
+Create an empty `.wiki-root` file to enable wiki functionality
+in an arbitrary Markdown directory.

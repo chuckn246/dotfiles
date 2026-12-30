@@ -294,6 +294,13 @@ return {
         "nvim-tree/nvim-web-devicons",
     },
     opts = {
+      render_modes = { "n", "c", "t", "i" },
+
+      anti_conceal = {
+        enabled = true,
+        above = 0,
+        below = 0,
+      },
       code = {
           sign = false,
           language_icon = false,
